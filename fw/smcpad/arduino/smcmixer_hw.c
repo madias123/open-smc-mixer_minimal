@@ -268,8 +268,8 @@ uint64_t smcmixer_matrix_raw(void)
  * fader moves), so starting to move, or turning back, takes FADER_START counts; a fader already
  * moving that way reports every FADER_STEP counts, about one 7-bit value. "Moving": it reported
  * within FADER_REST_TICKS. A wobble is a string of reversals, so it stays under FADER_START. */
-#define FADER_STEP          8
-#define FADER_START         24
+#define FADER_STEP          2
+#define FADER_START         16
 #define FADER_END           10              /* within this of an end: snap to it */
 #define FADER_REST_TICKS    1200            /* 300 ms of TIMER3 ticks */
 
