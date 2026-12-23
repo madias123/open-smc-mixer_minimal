@@ -207,7 +207,7 @@ static void hw_tick_isr(void)
         matrix_pass_done(matrix_acc);
         matrix_acc = 0;
     }
-    if (++led_ticks == 4) {
+    if (++led_ticks == 1) {
         led_ticks = 0;
         led_phase = (led_phase + 1) & 3; if (!led_phase) pwm_step = (pwm_step + 1) % 3;
         new_phase = 1;
