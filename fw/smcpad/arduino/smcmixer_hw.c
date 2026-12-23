@@ -88,8 +88,8 @@ int smcmixer_event_get(smcmixer_event_t *ev)
 static volatile u64 matrix_now;             /* bit (col * 4 + row): closed */
 static u64 matrix_acc;
 static u8 scan_col;                         /* the column latched right now */
-static u8 led_phase, led_ticks;
-static volatile u16 led_seg[4];             /* per phase: segment bits lit */
+static u8 led_phase, led_ticks, pwm_step;
+static volatile u16 led_seg[3][4];             /* per phase: segment bits lit */
 static u8 led_state[SMCMIXER_NUM_LEDS];
 static u64 buttons_state, buttons_candidate;
 static u8 buttons_stable;
@@ -209,38 +209,19 @@ static void hw_tick_isr(void)
     }
     if (++led_ticks == 4) {
         led_ticks = 0;
-        led_phase = (led_phase + 1) & 3;
+        led_phase = (led_phase + 1) & 3; if (!led_phase) pwm_step = (pwm_step + 1) % 3;
         new_phase = 1;
         commons_off();
     }
-    seg = led_seg[led_phase];
+    seg = led_seg[pwm_step][led_phase]; if (new_phase) sr_write32((0xFFFF0000u & ~column_bits(scan_col)) | 0xFFFFu);
     sr_write32((0xFFFF0000u & ~column_bits(scan_col)) | (~seg & 0xFFFFu));
     if (new_phase && seg) {
         common_on(led_phase);
     }
 }
 
-void smcmixer_led_raw(int pos, int on)
-{
-    if (pos < 0 || pos >= 64) {
-        return;
-    }
-    if (on) {
-        led_seg[pos >> 4] |= 1u << (pos & 15);
-    } else {
-        led_seg[pos >> 4] &= ~(1u << (pos & 15));
-    }
-}
-
-void smcmixer_led_set(int led, int on)
-{
-    if (led < 0 || led >= SMCMIXER_NUM_LEDS) {
-        return;
-    }
-    led_state[led] = on ? 1 : 0;
-    smcmixer_led_raw((led_pos[led] & 0xF) * 16 + (led_pos[led] >> 4), on);
-}
-
+void smcmixer_led_raw(int pos, int on){if(pos<0||pos>=64)return;for(int st=0;st<3;st++){if(on)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
+void smcmixer_led_set(int led, int level){if(led<0||led>=SMCMIXER_NUM_LEDS)return;level=level<0?0:(level>3?3:level);led_state[led]=(u8)level;int pos=(led_pos[led]&0xF)*16+(led_pos[led]>>4);for(int st=0;st<3;st++){if(level>st)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
 int smcmixer_led(int led)
 {
     return led >= 0 && led < SMCMIXER_NUM_LEDS && led_state[led];

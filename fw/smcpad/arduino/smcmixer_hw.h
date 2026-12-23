@@ -59,9 +59,9 @@ int smcmixer_button(int button);                    /* 1 = held */
 int32_t smcmixer_encoder(int encoder);              /* steps since start */
 uint16_t smcmixer_fader(int fader);                 /* 0..1023, smoothed */
 uint64_t smcmixer_matrix_raw(void);                 /* bit (column * 4 + row): closed */
-void smcmixer_led_set(int led, int on);
+void smcmixer_led_set(int led, int level);
 int smcmixer_led(int led);
-void smcmixer_led_raw(int pos, int on);             /* pos = phase * 16 + segment */
+void smcmixer_led_raw(int pos, int level);             /* pos = phase * 16 + segment */
 
 #ifdef __cplusplus
 }

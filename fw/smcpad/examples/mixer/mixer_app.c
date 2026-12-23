@@ -7,7 +7,7 @@
 
 #define SHIFT_HELD()    smcmixer_button(SMCMIXER_BTN_SHIFT)
 
-static u8 sysex_buf[32];
+static u8 sysex_buf[40];
 static u8 sysex_len;
 
 static void usbmidi_send3(u8 status, u8 d1, u8 d2)
@@ -38,7 +38,7 @@ static void handle_sysex(void)
             int byte_idx = 3 + (led / 7);
             int bit_idx  = led % 7;
             int on       = (sysex_buf[byte_idx] >> bit_idx) & 1;
-            smcmixer_led_set(led, on);
+            smcmixer_led_set(led, on ? 3 : 0);}} if (sysex_len >= 31 && sysex_buf[0] == 0xF0 && sysex_buf[1] == 0x7D && sysex_buf[2] == 0x4E) { for (int led = 0; led < SMCMIXER_NUM_LEDS; led++) { smcmixer_led_set(led, (sysex_buf[3 + (led / 2)] >> ((led & 1) * 2)) & 3);
         }
     }
 }
@@ -54,7 +54,7 @@ static void handle_usbmidi_in(const u8 pkt[4])
         u8 led = pkt[2] & 0x7F;
         u8 vel = pkt[3] & 0x7F;
         if (led < SMCMIXER_NUM_LEDS) {
-            smcmixer_led_set(led, vel > 0 ? 1 : 0);
+            smcmixer_led_set(led, vel == 0 ? 0 : (vel < 64 ? 1 : (vel < 96 ? 2 : 3)));
         }
         return;
     }
