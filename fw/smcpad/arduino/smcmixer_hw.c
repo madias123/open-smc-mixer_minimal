@@ -220,7 +220,7 @@ static void hw_tick_isr(void)
 }
 
 void smcmixer_led_raw(int pos, int on){if(pos<0||pos>=64)return;for(int st=0;st<31;st++){if(on)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
-void smcmixer_led_set(int led, int level){static const u8 g[16]={0,1,2,3,4,5,7,9,11,14,17,20,23,26,29,31};if(led<0||led>=SMCMIXER_NUM_LEDS)return;level=level<0?0:(level>15?15:level);led_state[led]=(u8)level;u8 dut=g[level];int pos=(led_pos[led]&0xF)*16+(led_pos[led]>>4);for(int st=0;st<31;st++){if(dut>st)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
+void smcmixer_led_set(int led, int level){static const u8 g[16]={0,1,1,2,2,3,3,4,5,6,8,10,13,17,23,31};if(led<0||led>=SMCMIXER_NUM_LEDS)return;level=level<0?0:(level>15?15:level);led_state[led]=(u8)level;u8 dut=g[level];int pos=(led_pos[led]&0xF)*16+(led_pos[led]>>4);for(int st=0;st<31;st++){if(dut>st)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
 int smcmixer_led(int led)
 {
     return led >= 0 && led < SMCMIXER_NUM_LEDS && led_state[led];
