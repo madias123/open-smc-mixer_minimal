@@ -193,34 +193,55 @@ static u8 hw_running;
 ___interrupt
 static void hw_tick_isr(void)
 {
-    u32 rows, seg, new_phase = 0;
-
-    JL_TIMER3->CON |= BIT(14);              /* clear pending */
-    if (++hw_ticks == 0) {
-        hw_ticks_hi++;
+    u32 rows, seg;
+    JL_TIMER3->CON |= BIT(14);
+    if (++hw_ticks == 0) hw_ticks_hi++;
+    if ((hw_ticks & 1) == 0) {
+        rows = ~PORT_IN(PORTB) & 0xF;
+        matrix_acc |= (u64)rows << (scan_col * 4);
+        if (++scan_col == 16) {
+            scan_col = 0;
+            matrix_pass_done(matrix_acc);
+            matrix_acc = 0;
+        }
     }
-
-    if ((hw_ticks & 1) == 0) { rows = ~PORT_IN(PORTB) & 0xF;           /* the column latched by the previous tick */
-    matrix_acc |= (u64)rows << (scan_col * 4);
-    if (++scan_col == 16) {
-        scan_col = 0;
-        matrix_pass_done(matrix_acc);
-        matrix_acc = 0; } }
-    if (++led_ticks == 1) {
-        led_ticks = 0;
-        led_phase = (led_phase + 1) & 3; if (!led_phase) pwm_step = (pwm_step + 1) % 31;
-        new_phase = 1;
-        commons_off();
+    commons_off();
+    led_phase = (led_phase + 1) & 3;
+    if (led_phase == 0) {
+        if (++pwm_step >= 15) pwm_step = 0;
     }
-    seg = led_seg[pwm_step][led_phase]; if (new_phase) sr_write32((0xFFFF0000u & ~column_bits(scan_col)) | 0xFFFFu);
+    seg = led_seg[pwm_step][led_phase];
+    sr_write32((0xFFFF0000u & ~column_bits(scan_col)) | 0xFFFFu);
     sr_write32((0xFFFF0000u & ~column_bits(scan_col)) | (~seg & 0xFFFFu));
-    if (new_phase && seg) {
-        common_on(led_phase);
+    if (seg) common_on(led_phase);
+}
+
+void smcmixer_led_raw(int pos, int on)
+{
+    if (pos < 0 || pos >= 64) return;
+    u32 phase = pos >> 4;
+    u16 bit = 1u << (pos & 15);
+    for (int st = 0; st < 15; st++) {
+        if (on) led_seg[st][phase] |= bit;
+        else led_seg[st][phase] &= ~bit;
     }
 }
 
-void smcmixer_led_raw(int pos, int on){if(pos<0||pos>=64)return;for(int st=0;st<31;st++){if(on)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
-void smcmixer_led_set(int led, int level){static const u8 g[16]={0,1,1,2,2,3,3,4,5,6,8,10,13,17,23,31};if(led<0||led>=SMCMIXER_NUM_LEDS)return;level=level<0?0:(level>15?15:level);led_state[led]=(u8)level;u8 dut=g[level];int pos=(led_pos[led]&0xF)*16+(led_pos[led]>>4);for(int st=0;st<31;st++){if(dut>st)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
+void smcmixer_led_set(int led, int level)
+{
+    if (led < 0 || led >= SMCMIXER_NUM_LEDS) return;
+    if (level < 0) level = 0;
+    if (level > 15) level = 15;
+    led_state[led] = (u8)level;
+    u32 pos = (led_pos[led] & 0xF) * 16 + (led_pos[led] >> 4);
+    u32 phase = pos >> 4;
+    u16 bit = 1u << (pos & 15);
+    for (int st = 0; st < 15; st++) {
+        if (level > st) led_seg[st][phase] |= bit;
+        else led_seg[st][phase] &= ~bit;
+    }
+}
+
 int smcmixer_led(int led)
 {
     return led >= 0 && led < SMCMIXER_NUM_LEDS && led_state[led];
