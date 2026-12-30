@@ -38,10 +38,7 @@ static void handle_sysex(void)
             int byte_idx = 3 + (led / 7);
             int bit_idx  = led % 7;
             int on       = (sysex_buf[byte_idx] >> bit_idx) & 1;
-            smcmixer_led_set(led, on ? 15 : 0);}} if (sysex_len >= 57 && sysex_buf[0] == 0xF0 && sysex_buf[1] == 0x7D && sysex_buf[2] == 0x4E) { for (int led = 0; led < SMCMIXER_NUM_LEDS; led++) { smcmixer_led_set(led, sysex_buf[3 + led] & 0x0F);
-        }
-    }
-}
+            smcmixer_led_set(led, on ? 15 : 0);}} if (sysex_len >= 31 && sysex_buf[0] == 0xF0 && sysex_buf[1] == 0x7D && sysex_buf[2] == 0x4E) { for (int i = 0; i < 27; i++) smcmixer_led_set(i, sysex_buf[3 + i] & 0x0F); } if (sysex_len >= 30 && sysex_buf[0] == 0xF0 && sysex_buf[1] == 0x7D && sysex_buf[2] == 0x4F) { for (int i = 0; i < 26; i++) smcmixer_led_set(27 + i, sysex_buf[3 + i] & 0x0F); } }
 
 static void handle_usbmidi_in(const u8 pkt[4])
 {
