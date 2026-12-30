@@ -89,7 +89,7 @@ static volatile u64 matrix_now;             /* bit (col * 4 + row): closed */
 static u64 matrix_acc;
 static u8 scan_col;                         /* the column latched right now */
 static u8 led_phase, led_ticks, pwm_step;
-static volatile u16 led_seg[7][4];             /* per phase: segment bits lit */
+static volatile u16 led_seg[15][4];             /* per phase: segment bits lit */
 static u8 led_state[SMCMIXER_NUM_LEDS];
 static u64 buttons_state, buttons_candidate;
 static u8 buttons_stable;
@@ -200,16 +200,15 @@ static void hw_tick_isr(void)
         hw_ticks_hi++;
     }
 
-    rows = ~PORT_IN(PORTB) & 0xF;           /* the column latched by the previous tick */
+    if ((hw_ticks & 1) == 0) { rows = ~PORT_IN(PORTB) & 0xF;           /* the column latched by the previous tick */
     matrix_acc |= (u64)rows << (scan_col * 4);
     if (++scan_col == 16) {
         scan_col = 0;
         matrix_pass_done(matrix_acc);
-        matrix_acc = 0;
-    }
+        matrix_acc = 0; } }
     if (++led_ticks == 1) {
         led_ticks = 0;
-        led_phase = (led_phase + 1) & 3; if (!led_phase) pwm_step = (pwm_step + 1) % 7;
+        led_phase = (led_phase + 1) & 3; if (!led_phase) pwm_step = (pwm_step + 1) % 15;
         new_phase = 1;
         commons_off();
     }
@@ -220,8 +219,8 @@ static void hw_tick_isr(void)
     }
 }
 
-void smcmixer_led_raw(int pos, int on){if(pos<0||pos>=64)return;for(int st=0;st<7;st++){if(on)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
-void smcmixer_led_set(int led, int level){static const u8 g[4]={0,1,3,7};if(led<0||led>=SMCMIXER_NUM_LEDS)return;level=level<0?0:(level>3?3:level);led_state[led]=(u8)level;u8 dut=g[level];int pos=(led_pos[led]&0xF)*16+(led_pos[led]>>4);for(int st=0;st<7;st++){if(dut>st)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
+void smcmixer_led_raw(int pos, int on){if(pos<0||pos>=64)return;for(int st=0;st<15;st++){if(on)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
+void smcmixer_led_set(int led, int level){if(led<0||led>=SMCMIXER_NUM_LEDS)return;level=level<0?0:(level>15?15:level);led_state[led]=(u8)level;int pos=(led_pos[led]&0xF)*16+(led_pos[led]>>4);for(int st=0;st<15;st++){if(level>st)led_seg[st][pos>>4]|=1u<<(pos&15);else led_seg[st][pos>>4]&=~(1u<<(pos&15));}}
 int smcmixer_led(int led)
 {
     return led >= 0 && led < SMCMIXER_NUM_LEDS && led_state[led];
@@ -252,7 +251,7 @@ uint64_t smcmixer_matrix_raw(void)
 #define FADER_STEP          2
 #define FADER_START         16
 #define FADER_END           10              /* within this of an end: snap to it */
-#define FADER_REST_TICKS    1200            /* 300 ms of TIMER3 ticks */
+#define FADER_REST_TICKS    2400            /* 300 ms of TIMER3 ticks */
 
 static volatile u16 fader_avg[SMCMIXER_NUM_FADERS];     /* x 8 */
 static u16 fader_sent[SMCMIXER_NUM_FADERS];
@@ -368,8 +367,8 @@ uint32_t smcpad_battery_mv(void)
 }
 
 /* ------------------------------------------------------------------ time (as smcpad_hw.c) */
-#define TICK_US     250u
-#define TICK_CNT    (24000000u / 4000u)
+#define TICK_US     125u
+#define TICK_CNT    (24000000u / 8000u)
 
 uint32_t smcpad_millis(void)
 {
@@ -383,7 +382,7 @@ uint32_t smcpad_millis(void)
         hi = hw_ticks_hi;
         lo = hw_ticks;
     } while (hi != hw_ticks_hi);
-    return lo >> 2 | hi << 30;
+    return lo >> 3 | hi << 29;
 }
 
 uint32_t smcpad_micros(void)
