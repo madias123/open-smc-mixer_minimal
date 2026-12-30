@@ -89,7 +89,7 @@ static volatile u64 matrix_now;             /* bit (col * 4 + row): closed */
 static u64 matrix_acc;
 static u8 scan_col;                         /* the column latched right now */
 static u8 led_phase, led_ticks, pwm_step;
-static volatile u16 led_seg[31][4];             /* per phase: segment bits lit */
+static volatile u16 led_seg[7][4];             /* per phase: segment bits lit */
 static u8 led_state[SMCMIXER_NUM_LEDS];
 static u64 buttons_state, buttons_candidate;
 static u8 buttons_stable;
@@ -208,7 +208,7 @@ static void hw_tick_isr(void)
     commons_off();
     led_phase = (led_phase + 1) & 3;
     if (led_phase == 0) {
-        if (++pwm_step >= 15) pwm_step = 0;
+        if (++pwm_step >= 7) pwm_step = 0;
     }
     seg = led_seg[pwm_step][led_phase];
     sr_write32((0xFFFF0000u & ~column_bits(scan_col)) | 0xFFFFu);
@@ -221,7 +221,7 @@ void smcmixer_led_raw(int pos, int on)
     if (pos < 0 || pos >= 64) return;
     u32 phase = pos >> 4;
     u16 bit = 1u << (pos & 15);
-    for (int st = 0; st < 15; st++) {
+    for (int st = 0; st < 7; st++) {
         if (on) led_seg[st][phase] |= bit;
         else led_seg[st][phase] &= ~bit;
     }
@@ -231,12 +231,12 @@ void smcmixer_led_set(int led, int level)
 {
     if (led < 0 || led >= SMCMIXER_NUM_LEDS) return;
     if (level < 0) level = 0;
-    if (level > 15) level = 15;
+    if (level > 3) level = 3; static const u8 g[4]={0,1,3,7}; level=g[level];
     led_state[led] = (u8)level;
     u32 pos = (led_pos[led] & 0xF) * 16 + (led_pos[led] >> 4);
     u32 phase = pos >> 4;
     u16 bit = 1u << (pos & 15);
-    for (int st = 0; st < 15; st++) {
+    for (int st = 0; st < 7; st++) {
         if (level > st) led_seg[st][phase] |= bit;
         else led_seg[st][phase] &= ~bit;
     }
